@@ -4,8 +4,10 @@
 #   공통 61(암호)·62(통계)·63(탭 6개)·21(기획서)·65(녹음), 폰 세로에서 그림판이 화면 밖으로 안 넘침, 왼손 설정, 30그림 단계 4~6
 import asyncio, sys, json, os
 from playwright.async_api import async_playwright
+JS100 = "(()=>{const S=YUNI.state; const g=Math.max(1,Number(S.settings.goalStars)); const snap=JSON.stringify([S.stars,S.goalBase,S.rewards]); const r0=S.rewards.length, b0=S.goalBase; window.__rwAuto=false; S.stars=b0+g*2+3; const n=YUNI.checkGoal(); let ok=n===2 && S.rewards.length===r0+2 && S.goalBase===b0+g*2 && S.stars-S.goalBase===3 && S.rewards[r0].auto===true && S.rewards[r0].stars===g && !!document.getElementById('rewardWon'); const btn=document.querySelector('[data-act=rewardok]'); if(btn) btn.click(); ok=ok && !document.getElementById('rewardWon') && !document.querySelector('[data-act=gave]'); window.__rwAuto=true; const [a,b,c]=JSON.parse(snap); S.stars=a; S.goalBase=b; S.rewards=c; return ok;})()"  # 공통 100: 목표 2번 채우면 보상 2개·남은 별 3 이월·축하 화면 → 확인으로 닫힘·보상 줬어요 버튼 없음 (검사 뒤 원래 상태로)
 URL = 'http://localhost:%s/' % os.environ.get('PORT', '8766')
 MOCK = r"""
+window.__rwAuto = true; setInterval(() => { const d = document.getElementById('rewardWon'); if (d && window.__rwAuto) d.remove(); }, 30); // 테스트: 공통 100 축하 화면은 자동으로 닫음(JS100 검사 때만 열어 둠)
 window.speechSynthesis.speak = function(u){ window.__said=(window.__said||[]); window.__said.push(u.text); setTimeout(()=>u.onend&&u.onend(), 5); };
 window.speechSynthesis.cancel = function(){};
 window.__KO_LOG = [];
@@ -214,6 +216,7 @@ async def run(name, vw, vh, mobile):
         REQ['공통 63 탭 6개, 패널 1개만 보임'] = await pg.evaluate("document.querySelectorAll('.ptab').length===6 && [...document.querySelectorAll('.ppanel')].filter(p=>!p.hidden).length===1")
         await pg.click('[data-act=ptab][data-arg=stats]'); await pg.wait_for_timeout(200)
         REQ['공통 62 통계 탭 날짜별 7줄'] = await pg.evaluate("document.querySelectorAll('.stat-row').length===7 && document.querySelector('.stat-row.today')!==null")
+        REQ['공통 100 별 목표 2번 채우면 보상 2개 자동 기록·남은 별 이월·축하 화면'] = await pg.evaluate(JS100)
         await pg.click('[data-act=ptab][data-arg=settings]'); await pg.wait_for_timeout(200)
         REQ['AREQ-94 리딩 캐릭터 6종'] = await pg.evaluate("document.querySelector('[data-set=leader]').options.length===6")
         REQ['AREQ-96·83 아빠 화면: 왼손·굵기·손바닥·겹쳐/보고 설정'] = await pg.evaluate("['leftHand','brush','palmReject','traceMode'].every(k=>document.querySelector(`[data-set=${k}]`))")
